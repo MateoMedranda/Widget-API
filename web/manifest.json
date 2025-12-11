@@ -1,11 +1,11 @@
 {
-    "name": "widget_api",
-    "short_name": "widget_api",
+    "name": "prueba_parcial",
+    "short_name": "prueba_parcial",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "unidad2",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
