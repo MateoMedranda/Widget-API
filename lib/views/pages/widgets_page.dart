@@ -13,12 +13,12 @@ class WidgetsPage extends StatefulWidget {
 class _WidgetsPageState extends State<WidgetsPage> {
   final List<Map<String, dynamic>> cities = [
     {'name': 'New York', 'size': 'x-large'},
-    {'name': 'London', 'size': 'small'},
-    {'name': 'Tokyo', 'size': 'medium'},
+    {'name': 'Dubai', 'size': 'small'},
+    {'name': 'Bangkok', 'size': 'medium'},
     {'name': 'Paris', 'size': 'large'},
     {'name': 'Sydney', 'size': 'small'},
     {'name': 'Madrid', 'size': 'x-large'},
-    {'name': 'Berlin', 'size': 'medium'},
+    {'name': 'Cairo', 'size': 'medium'},
     {'name': 'Toronto', 'size': 'large'},
   ];
 
@@ -27,6 +27,7 @@ class _WidgetsPageState extends State<WidgetsPage> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final controller = context.read<WeatherController>();
+      // Cargar todas las ciudades en paralelo sin bloquear
       for (var cityData in cities) {
         controller.searchCity(cityData['name']);
       }
@@ -58,19 +59,78 @@ class _WidgetsPageState extends State<WidgetsPage> {
         ),
         child: Consumer<WeatherController>(
           builder: (context, controller, _) {
-            return Padding(
-              padding: const EdgeInsets.all(16),
-              child: SingleChildScrollView(
-                child: Wrap(
-                  spacing: 16,
-                  runSpacing: 16,
-                  children: List.generate(cities.length, (index) {
-                    final cityData = cities[index];
-                    return CityWeatherWidget(
-                      cityName: cityData['name'],
-                      size: cityData['size'],
-                    );
-                  }),
+            return SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    // Primera fila: New York (x-large) + Dubai (small-cálido) + Bangkok (medium-cálido)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CityWeatherWidget(
+                          cityName: cities[0]['name'],
+                          size: cities[0]['size'],
+                        ),
+                        const SizedBox(width: 16),
+                        Column(
+                          children: [
+                            CityWeatherWidget(
+                              cityName: cities[1]['name'],
+                              size: cities[1]['size'],
+                            ),
+                            const SizedBox(height: 16),
+                            CityWeatherWidget(
+                              cityName: cities[2]['name'],
+                              size: cities[2]['size'],
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    // Segunda fila: Paris (large) + Sydney (small-cálido)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CityWeatherWidget(
+                          cityName: cities[3]['name'],
+                          size: cities[3]['size'],
+                        ),
+                        const SizedBox(width: 16),
+                        CityWeatherWidget(
+                          cityName: cities[4]['name'],
+                          size: cities[4]['size'],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    // Tercera fila: Madrid (x-large-cálido) + Cairo (medium-cálido)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CityWeatherWidget(
+                          cityName: cities[5]['name'],
+                          size: cities[5]['size'],
+                        ),
+                        const SizedBox(width: 16),
+                        CityWeatherWidget(
+                          cityName: cities[6]['name'],
+                          size: cities[6]['size'],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    // Cuarta fila: Toronto (large)
+                    Row(
+                      children: [
+                        CityWeatherWidget(
+                          cityName: cities[7]['name'],
+                          size: cities[7]['size'],
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             );
@@ -134,7 +194,8 @@ class CityWeatherWidget extends StatelessWidget {
 
     return Consumer<WeatherController>(
       builder: (context, controller, _) {
-        final weather = controller.weather;
+        // Obtener datos específicos de esta ciudad del caché
+        final weather = controller.getCityWeather(cityName);
         final hasData = weather != null;
 
         final gradientColors = hasData
@@ -149,8 +210,7 @@ class CityWeatherWidget extends StatelessWidget {
           child: GestureDetector(
             onTap: () {
               if (hasData) {
-                controller.searchCity(cityName);
-                _showWeatherModal(context);
+                _showWeatherModal(context, cityName);
               }
             },
             child: SizedBox(
@@ -281,7 +341,7 @@ class CityWeatherWidget extends StatelessWidget {
     );
   }
 
-  void _showWeatherModal(BuildContext context) {
+  void _showWeatherModal(BuildContext context, String cityName) {
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.6),
@@ -295,9 +355,10 @@ class CityWeatherWidget extends StatelessWidget {
           ),
           child: Consumer<WeatherController>(
             builder: (context, controller, _) {
-              final weather = controller.weather;
+              // Obtener datos específicos de la ciudad del caché
+              final weather = controller.getCityWeather(cityName);
 
-              if (controller.isLoading) {
+              if (weather == null) {
                 return Container(
                   padding: const EdgeInsets.all(32),
                   decoration: BoxDecoration(
@@ -314,320 +375,233 @@ class CityWeatherWidget extends StatelessWidget {
                 );
               }
 
-              if (controller.error.isNotEmpty) {
-                return Container(
-                  padding: const EdgeInsets.all(28),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Colors.red[300]!, Colors.red[500]!],
-                    ),
-                    borderRadius: BorderRadius.circular(36),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.red[300]!.withValues(alpha: 0.6),
-                        blurRadius: 24,
-                        offset: const Offset(0, 12),
-                        spreadRadius: 4,
-                      ),
-                    ],
+              final gradientColors = weather.getTemperatureGradient();
+              return Container(
+                padding: const EdgeInsets.all(28),
+                constraints: const BoxConstraints(maxWidth: 400),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: gradientColors,
                   ),
+                  borderRadius: BorderRadius.circular(36),
+                  boxShadow: [
+                    BoxShadow(
+                      color: gradientColors[0].withValues(alpha: 0.5),
+                      blurRadius: 32,
+                      offset: const Offset(0, 16),
+                      spreadRadius: 4,
+                    ),
+                  ],
+                ),
+                child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.error_outline,
-                        size: 64,
-                        color: Colors.white.withValues(alpha: 0.9),
-                      ),
-                      const SizedBox(height: 16),
-                      TextAtom(
-                        'Error',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextAtom(
-                        controller.error,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.9),
-                          fontSize: 14,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 24),
-                      ElevatedButton(
-                        onPressed: () => Navigator.pop(context),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: Colors.red[700],
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 32,
-                            vertical: 12,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                TextAtom(
+                                  weather.location,
+                                  style: const TextStyle(
+                                    fontSize: 32,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                TextAtom(
+                                  '${weather.latitude.toStringAsFixed(2)}°, ${weather.longitude.toStringAsFixed(2)}°',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.white.withValues(alpha: 0.8),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: IconAtom(
+                              _getWeatherIcon(weather.weatherCode),
+                              size: 48,
+                              color: Colors.white,
+                            ),
                           ),
-                        ),
-                        child: const TextAtom(
-                          'Cerrar',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                );
-              }
-
-              if (weather != null) {
-                final gradientColors = weather.getTemperatureGradient();
-                return Container(
-                  padding: const EdgeInsets.all(28),
-                  constraints: const BoxConstraints(maxWidth: 400),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: gradientColors,
-                    ),
-                    borderRadius: BorderRadius.circular(36),
-                    boxShadow: [
-                      BoxShadow(
-                        color: gradientColors[0].withValues(alpha: 0.5),
-                        blurRadius: 32,
-                        offset: const Offset(0, 16),
-                        spreadRadius: 4,
-                      ),
-                    ],
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      const SizedBox(height: 28),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  TextAtom(
-                                    weather.location,
-                                    style: const TextStyle(
-                                      fontSize: 32,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  TextAtom(
-                                    '${weather.latitude.toStringAsFixed(2)}°, ${weather.longitude.toStringAsFixed(2)}°',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.8,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                            TextAtom(
+                              weather.getTemperatureLabel(),
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
                               ),
                             ),
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.25),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: IconAtom(
-                                _getWeatherIcon(weather.weatherCode),
-                                size: 48,
-                                color: Colors.white,
+                            const SizedBox(height: 4),
+                            TextAtom(
+                              'Categoría de temperatura',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.white.withValues(alpha: 0.7),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 28),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              TextAtom(
-                                weather.getTemperatureLabel(),
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              TextAtom(
-                                'Categoría de temperatura',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white.withValues(alpha: 0.7),
-                                ),
-                              ),
-                            ],
-                          ),
+                      ),
+                      const SizedBox(height: 20),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                        const SizedBox(height: 20),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          padding: const EdgeInsets.all(18),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  TextAtom(
-                                    'Temperatura',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.8,
-                                      ),
-                                      fontWeight: FontWeight.w500,
-                                    ),
+                        padding: const EdgeInsets.all(18),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                TextAtom(
+                                  'Temperatura',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.white.withValues(alpha: 0.8),
+                                    fontWeight: FontWeight.w500,
                                   ),
-                                  const SizedBox(height: 6),
-                                  TextAtom(
-                                    '${weather.temperature.toStringAsFixed(1)}°C',
-                                    style: const TextStyle(
-                                      fontSize: 36,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  TextAtom(
-                                    'Viento',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.8,
-                                      ),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  TextAtom(
-                                    weather.windSpeed.toStringAsFixed(1),
-                                    style: const TextStyle(
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  TextAtom(
-                                    'km/h',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.7,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        Container(
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              TextAtom(
-                                'Condición',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white.withValues(alpha: 0.7),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              TextAtom(
-                                _getWeatherDescription(weather.weatherCode),
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  color: Colors.white.withValues(alpha: 0.95),
-                                  fontWeight: FontWeight.w500,
+                                const SizedBox(height: 6),
+                                TextAtom(
+                                  '${weather.temperature.toStringAsFixed(1)}°C',
+                                  style: const TextStyle(
+                                    fontSize: 36,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        TextAtom(
-                          'Última actualización: ${weather.time}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.white.withValues(alpha: 0.65),
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: () => Navigator.pop(context),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.white.withValues(
-                                alpha: 0.3,
-                              ),
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
+                              ],
                             ),
-                            child: const TextAtom(
-                              'Cerrar',
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                TextAtom(
+                                  'Viento',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.white.withValues(alpha: 0.8),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                TextAtom(
+                                  weather.windSpeed.toStringAsFixed(1),
+                                  style: const TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                TextAtom(
+                                  'km/h',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white.withValues(alpha: 0.7),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            TextAtom(
+                              'Condición',
                               style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
+                                fontSize: 12,
+                                color: Colors.white.withValues(alpha: 0.7),
                               ),
+                            ),
+                            const SizedBox(height: 4),
+                            TextAtom(
+                              _getWeatherDescription(weather.weatherCode),
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: Colors.white.withValues(alpha: 0.95),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextAtom(
+                        'Última actualización: ${weather.time}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.white.withValues(alpha: 0.65),
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.pop(context),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white.withValues(
+                              alpha: 0.3,
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const TextAtom(
+                            'Cerrar',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                );
-              }
-
-              return Container(
-                padding: const EdgeInsets.all(24),
-                child: const TextAtom(
-                  'Sin datos',
-                  style: TextStyle(fontSize: 16),
                 ),
               );
             },

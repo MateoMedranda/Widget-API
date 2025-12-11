@@ -5,7 +5,8 @@ import '../services/weather_service.dart';
 class WeatherController with ChangeNotifier {
   final WeatherService _service = WeatherService();
 
-  WeatherData? _weather; 
+  WeatherData? _weather;
+  final Map<String, WeatherData> _weatherCache = {};
   List<String> _suggestedCities = [];
   bool _isLoading = false;
   String _error = '';
@@ -17,13 +18,18 @@ class WeatherController with ChangeNotifier {
   String get error => _error;
   String get currentCity => _currentCity;
 
+  // Obtener datos cacheados de una ciudad específica
+  WeatherData? getCityWeather(String cityName) {
+    return _weatherCache[cityName];
+  }
+
   // Buscar ciudad
   Future<void> searchCity(String cityName) async {
     if (cityName.isEmpty) {
       _weather = null;
       _error = '';
       _suggestedCities = [];
-      // PROVIDER: notifyListeners()
+      notifyListeners();
       return;
     }
 
@@ -33,6 +39,7 @@ class WeatherController with ChangeNotifier {
 
     try {
       _weather = await _service.searchCity(cityName);
+      _weatherCache[cityName] = _weather!;
       _currentCity = cityName;
       _suggestedCities = [];
     } catch (e) {
